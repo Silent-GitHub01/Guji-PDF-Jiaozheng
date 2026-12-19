@@ -52,7 +52,8 @@ jobs:
           python -m pip install -U pip
           python -m pip install -r requirements.txt -r requirements-dev.txt
           python -m pip install -U nuitka zstandard ordered-set
-          python -c "import nuitka, PySide6; print('nuitka', nuitka.__version__, '| PySide6', PySide6.__version__)"
+          # Nuitka 4.x 已移除 nuitka.__version__，统一用包元数据取版本
+          python -c "import importlib.metadata as m; print('nuitka', m.version('nuitka'), '| PySide6', m.version('PySide6'))"
 
       - name: Cache Nuitka compilation cache
         uses: actions/cache@v4
