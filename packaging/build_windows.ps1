@@ -49,7 +49,8 @@ if (-not $pyVersion.StartsWith("3.11.")) {
 $arch = & $PythonExe -c "import struct; print(struct.calcsize('P') * 8)"
 if ($arch -ne "64") { Fail "64-bit Python is required for a 64-bit build (current: $arch-bit)." }
 
-$nuitkaVersion = & $PythonExe -c "import nuitka; print(nuitka.__version__)" 2>$null
+# Nuitka 4.x 移除了 nuitka.__version__，统一改用包元数据读取（兼容 2.x/3.x/4.x）
+$nuitkaVersion = & $PythonExe -c "import importlib.metadata as m; print(m.version('nuitka'))" 2>$null | Select-Object -First 1
 if (-not $nuitkaVersion) {
     Fail "Nuitka not installed. Run: $PythonExe -m pip install -r requirements.txt -r requirements-dev.txt nuitka zstandard ordered-set"
 }
