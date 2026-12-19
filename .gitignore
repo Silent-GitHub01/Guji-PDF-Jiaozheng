@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 测试与构建产物
+.pytest_cache/
+dist/
+build/
+artifacts/
+*.dist/
+
+# 本地设置/日志（应用自身写在 %APPDATA%，此处仅防误提交）
+*.log
