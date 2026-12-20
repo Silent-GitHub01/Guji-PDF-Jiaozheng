@@ -26,7 +26,7 @@ from ui.theme import APP_QSS  # noqa: E402
 
 MIN_LEFT_PAD = 14        # 文字距菜单左边缘的最小留白（px）
 MIN_RIGHT_PAD = 18       # 快捷键/文字距右边缘的最小留白（px）
-MIN_ITEM_HEIGHT = 30     # 单项最小高度（上下内边距的体现）
+MIN_VERTICAL_PAD = 8     # 单项高度相对字高的最小增量（上下内边距之和，px）
 MIN_SEPARATOR_INSET = 8  # 分隔线左右最小缩进
 MIN_HIGHLIGHT_INSET = 5  # 选中高亮距菜单左右边缘的最小内缩
 
@@ -91,6 +91,8 @@ def _assert_menu_padding(menu: QMenu, app: QApplication) -> None:
     background = _background(image)
     items = [a for a in menu.actions() if not a.isSeparator()]
     assert items, "菜单应至少有一个可点击项"
+    # 字高随平台字体不同（Windows 微软雅黑比 Linux Noto 矮），垂直留白按字高度量
+    font_height = menu.fontMetrics().height()
     for action in items:
         geometry = menu.actionGeometry(action)
         span = _ink_span(image, geometry, background)
@@ -99,8 +101,8 @@ def _assert_menu_padding(menu: QMenu, app: QApplication) -> None:
         assert left >= MIN_LEFT_PAD, f"{action.text()} 左内边距过小：{left}px"
         assert image.width() - 1 - right >= MIN_RIGHT_PAD, (
             f"{action.text()} 右侧留白过小：{image.width() - 1 - right}px")
-        assert geometry.height() >= MIN_ITEM_HEIGHT, (
-            f"{action.text()} 上下内边距过小：{geometry.height()}px")
+        assert geometry.height() >= font_height + MIN_VERTICAL_PAD, (
+            f"{action.text()} 上下内边距过小：{geometry.height()}px（字高 {font_height}px）")
     menu.close()
     app.processEvents()
 
