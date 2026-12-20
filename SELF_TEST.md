@@ -23,7 +23,7 @@ QT_QPA_PLATFORM=offscreen \
 结果：
 
 ```text
-56 passed in 22.9s
+67 passed in 31.1s
 ```
 
 | 测试文件 | 覆盖点 | 结果 |
@@ -32,7 +32,9 @@ QT_QPA_PLATFORM=offscreen \
 | `tests/test_estimate.py` | 7 个角度的竖排测角误差 <0.35°、正负号口径、空白页不强行给角、>20° 边界拦截、纸边 −6°/文字 0° 双基准分离 | 5 passed |
 | `tests/test_render_export.py` | 四角标记完整、补边纸色、预览与导出几何一致、重构紧贴且内容框在画布内、裁切尺寸精确、TIFF LZW + 原子写 + sidecar、不覆盖源文件 | 7 passed |
 | `tests/test_app_services.py` | 设置读写、日志 JSONL 与 CSV BOM、会话保存/恢复、同名重命名/跳过 | 6 passed |
-| `tests/test_ui_smoke.py` | 离屏启动三栏窗口、导入→自动测角→预览、0.05° 微调、裁切防抖、框选与角度跟随、8 控制点缩放、撤销/重做、Space 看原图、→ 翻页、双基准预览、批量导出 3 张、批量取消收尾 | 6 passed |
+| `tests/test_auto_frame.py` | 自动框选整张纸页（纸边四角 + 安全余量）、纸面铺满扫描取全画布、纸面不可靠回退内容框并提示、无内容不改输出、源像素不变、导出尺寸与框一致 | 6 passed |
+| `tests/test_menu_style.py` | 离屏逐像素量测菜单项左右/上下内边距、快捷键右侧留白、分隔线左右缩进、选中高亮内缩；覆盖文件/编辑/视图/帮助与普通 QMenu | 4 passed |
+| `tests/test_ui_smoke.py` | 离屏启动三栏窗口、导入→自动测角→预览、0.05° 微调、裁切防抖、框选与角度跟随、8 控制点缩放、撤销/重做、Space 看原图、→ 翻页、双基准预览、自动框选整张纸页、批量导出 3 张、批量取消收尾 | 7 passed |
 | `tests/test_regressions.py` | **验收缺陷回归**：±30° 超范围拒绝应用；2–3 列稀疏拦截；5 列黄标 / 6 列多栏提示；双页中缝提示；90° 横放与 180° 倒置方向异常；TIFF LZW 两轮及改名后逐字节一致；会话状态映射 | 16 passed |
 
 关键断言摘录：
@@ -58,6 +60,11 @@ QT_QPA_PLATFORM=offscreen \
   页列表不会多出“假成功”的条目。
 - 手动角归一（D-11）：`360 → 0`、`-360 → 0`、`270 → -45`（等效 -90° 超界按边界处理）、
   `90 → 45` 并在状态栏提示；界面回显归一后的值。
+- 自动框选（本次新增）：纸边可靠时，框选矩形完整包含纸边四角并四向外扩 ≥5px（1.5% 安全余量），
+  且明显大于内容外接框（含纸张留白）；纸面铺满扫描（轮廓贴边、亮区 ≥90%）时输出范围 = 全画布；
+  纸面占比 <30% 时回退「内容框 + 4% 安全边距」并返回可读提示；无内容时不动输出范围；源像素逐字节不变。
+- 菜单排版（本次新增）：文件/编辑/视图/帮助 四项菜单逐一渲染，文字左留白 ≥14px、右侧留白 ≥18px、
+  单项高度 ≥30px；分隔线左右各缩进 ≥8px；选中高亮左右各内缩 ≥5px；普通 `QMenu`（右键菜单）同样生效。
 
 ## 2. 性能实测（单线程，合成 A4 量级）
 
@@ -82,6 +89,9 @@ QT_QPA_PLATFORM=offscreen \
 | [reconstruct_main.png](docs/screenshots/reconstruct_main.png) | 纸边基准开启后最终角 +6.00°，基准显示「纸边轮廓」，画布紧贴 |
 | [reconstruct_dual_preview.png](docs/screenshots/reconstruct_dual_preview.png) | 差异 6° 时的双预览：左文字基准（纸边斜、四角黑）、右纸边基准（纸边摆正、四角补纸色、文字随之倾斜），按钮「使用纸边基准 / 保持文字基准」 |
 | [log_panel.png](docs/screenshots/log_panel.png) | 日志面板：时间/级别/操作/文件/结果/耗时六列，筛选与 CSV 导出入口，不遮挡主画布 |
+| [menu_file_padding.png](docs/screenshots/menu_file_padding.png) | 文件菜单展开：文字左留白、快捷键右侧留白、分隔线左右缩进、选中高亮内缩且不顶边 |
+| [menu_edit_padding.png](docs/screenshots/menu_edit_padding.png) | 编辑菜单展开：与文件菜单同一套内边距与高亮规则（含分隔线缩进） |
+| [auto_frame_whole_page.png](docs/screenshots/auto_frame_whole_page.png) | 自动框选结果：蓝色框 + 控制点框住整张纸页（含纸张留白与安全余量），不是文字外接框；右侧显示框选来源与输出尺寸 |
 
 自动化 UI 检查项：
 
@@ -91,6 +101,12 @@ QT_QPA_PLATFORM=offscreen \
 - Space 按下 `_holding_original=True`、松开恢复；→ 翻页到第 2 页。
 - 撤销/重做恢复/重放微调值。
 - 日志面板显示导入/测角记录；表格无遮挡；CSV 带 BOM。
+- 自动框选：导入「纸边倾斜、文字周正」合成页 → 点「自动框选纸页」→ 框选覆盖整张纸页、
+  状态栏/提示区显示来源「纸页外边界」、框选工具自动打开（8 个控制点可见）、输出尺寸随之更新；清除后提示消失。
+- 菜单：四项菜单逐像素量测均满足内边距/分隔线/高亮规则（详见 `tests/test_menu_style.py`）。
+
+> 以上截图使用 `tests/synthetic.py` 生成的合成古籍页（深色扫描台 + 纸页），仓库未附带真实扫描件；
+> 截图在 `QT_QPA_PLATFORM=offscreen` 下由窗口 `grab()` 生成，菜单图为「窗口截图 + 菜单截图」叠加。
 
 ## 4. 手工/未覆盖项
 

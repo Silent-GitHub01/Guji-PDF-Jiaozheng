@@ -45,6 +45,15 @@ def _rect_info(contour: np.ndarray) -> tuple[np.ndarray, float, float, float]:
     return box, area, contour_area, rectangularity
 
 
+def _corners_to_source(box: np.ndarray, scale: float
+                       ) -> tuple[tuple[float, float], ...]:
+    """把工作分辨率下的四角换算回源图坐标（供自动框选映射画布）。"""
+    if box is None or len(box) < 4 or scale <= 0:
+        return ()
+    return tuple((round(float(x) / scale, 2), round(float(y) / scale, 2))
+                 for x, y in box)
+
+
 def estimate_page_frame(bgr: np.ndarray) -> PageFrameEstimate:
     gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY) if bgr.ndim == 3 else bgr
     h0, w0 = gray.shape[:2]
@@ -90,6 +99,9 @@ def estimate_page_frame(bgr: np.ndarray) -> PageFrameEstimate:
         source="outline",
         valid=valid,
         warnings=tuple(warnings),
+        corners=_corners_to_source(box, scale),
+        touches_edge=touches,
+        rectangularity=round(float(rectangularity), 4),
     )
 
 
@@ -119,4 +131,6 @@ def estimate_content_frame(bgr: np.ndarray) -> PageFrameEstimate:
         source="contentBox",
         valid=valid,
         warnings=() if valid else ("内容外接框不足，重构角仅供参考。",),
+        corners=_corners_to_source(box, scale),
+        rectangularity=0.0,
     )

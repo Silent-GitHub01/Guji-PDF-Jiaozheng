@@ -83,6 +83,11 @@ class PageFrameEstimate:
     source: str = "none"                 # outline | contentBox | none
     valid: bool = False
     warnings: tuple[str, ...] = ()
+    # 轮廓四角（源图坐标，顺时针/boxPoints 顺序）。供「自动框选」取整张纸页外边界，
+    # 不参与测角与重构计算。
+    corners: tuple[tuple[float, float], ...] = ()
+    touches_edge: bool = False           # 轮廓是否接触图像边界（纸面可能铺满整幅扫描）
+    rectangularity: float = 0.0          # 轮廓面积 / 最小外接矩形面积（0~1）
 
 
 @dataclass(frozen=True)
@@ -195,6 +200,9 @@ class PageAnalysis:
     content_source: str = "ink"
     paper_mask: object | None = None       # 工作分辨率纸面掩膜（uint8 0/255）
     paper_mask_scale: float = 1.0          # 掩膜像素 / 源图像素
+    # 原始纸面轮廓检测结果（未做 contentBox 回退），供「自动框选」使用；
+    # page_frame 仍是画面重构用的基准，两者的回退口径可能不同。
+    paper_frame: PageFrameEstimate | None = None
 
 
 @dataclass

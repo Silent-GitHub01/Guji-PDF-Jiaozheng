@@ -28,6 +28,7 @@ from app.workers import AnalyzeSignals, AnalyzeWorker
 from core.geometry.angles import normalize_manual_angle
 from core.geometry.crop_guard import crop_max_px
 from core.models import CropMargins, DeskewPlan, Rect
+from core.render.auto_frame import auto_frame
 from ui.actions import LABELS
 from ui.dialogs import (BatchExportDialog, HelpDialog, LogPanel,
                         ReconstructPromptDialog, SettingsDialog,
@@ -392,6 +393,16 @@ class MainWindow(QMainWindow):
         self.square_check.toggled.connect(self.view.set_square_lock)
         row.addWidget(self.square_check)
         lay.addLayout(row)
+        auto_btn = QPushButton("自动框选纸页")
+        auto_btn.setToolTip("按纸面外边界框住整张纸页（含纸张留白与安全余量），"
+                            "只改变输出范围，不改动图像内容")
+        auto_btn.clicked.connect(self._auto_frame)
+        lay.addWidget(auto_btn)
+        self.frame_hint = QLabel("")
+        self.frame_hint.setWordWrap(True)
+        self.frame_hint.setObjectName("Muted")
+        self.frame_hint.setVisible(False)
+        lay.addWidget(self.frame_hint)
         tip = QLabel("按住 Ctrl 拖拽即时锁定正方形；Esc 取消；Delete 清除。")
         tip.setWordWrap(True)
         tip.setObjectName("Muted")
@@ -899,6 +910,7 @@ class MainWindow(QMainWindow):
             self.file_label.setText(f"{entry.path.name}   {size}×{height}")
         self._sync_controls()
         self.view.set_selection(entry.plan.selection if entry else None)
+        self.frame_hint.setVisible(False)
         self._schedule_preview(reset_view=True)
         if entry is not None and entry.analysis is None and str(entry.path) not in self._analyzing:
             if (self.settings.get("estimate", "auto_analyze", True)
@@ -1190,8 +1202,45 @@ class MainWindow(QMainWindow):
             return
         self._apply_plan(replace(entry.plan, selection=None), record_undo=True)
         self.view.set_selection(None)
+        self.frame_hint.setVisible(False)
         self._sync_controls()
         self.log.log("框选", file=entry.path.name, path=str(entry.path), selection="清除")
+
+    def _auto_frame(self) -> None:
+        """自动框选「整张纸页」：只改变裁切/输出范围，不改动图像内容。"""
+        entry = self.session.entry()
+        if entry is None:
+            self.status_label.setText("请先导入并选择一页，再使用自动框选。")
+            return
+        if entry.analysis is None:
+            text = "自动框选需要先完成测角，请稍候或按 A 重测本页。"
+            self.frame_hint.setText(text)
+            self.frame_hint.setVisible(True)
+            self.status_label.setText(text)
+            return
+        width = entry.probe.width if entry.probe else 0
+        height = entry.probe.height if entry.probe else 0
+        result = auto_frame(entry.analysis, entry.plan, width, height)
+        if result.rect is None:
+            text = result.warnings[0] if result.warnings else "未能识别纸面边界。"
+            self.frame_hint.setText(f"⚠ {text}")
+            self.frame_hint.setVisible(True)
+            self.status_label.setText(text)
+            self.log.log("自动框选", level="WARN", file=entry.path.name,
+                         path=str(entry.path), result=text)
+            return
+        rect = result.rect
+        self.sel_button.setChecked(True)      # 打开控制点，便于立即微调四角
+        self._apply_plan(replace(entry.plan, selection=rect), record_undo=True)
+        self.view.set_selection(rect)
+        text = f"自动框选：{result.label}  {rect.w:.0f}×{rect.h:.0f} px"
+        warn = "；".join(result.warnings)
+        self.frame_hint.setText(f"⚠ {warn}" if warn else text)
+        self.frame_hint.setVisible(True)
+        self.status_label.setText(f"{text}（{warn}）" if warn else text)
+        self.log.log("自动框选", file=entry.path.name, path=str(entry.path),
+                     selection=f"{rect.x:.0f},{rect.y:.0f},{rect.w:.0f},{rect.h:.0f}",
+                     result=f"{result.source}: {warn or 'ok'}")
 
     # ================= 画面重构 =================
     def _toggle_reconstruct(self) -> None:

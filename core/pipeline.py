@@ -31,6 +31,8 @@ def analyze_image(bgr: np.ndarray, path: str = "") -> PageAnalysis:
 
     t = time.perf_counter()
     frame = estimate_page_frame(bgr)
+    # 原始纸面轮廓单独保留：画面重构可能回退到内容框，但「自动框选」需要纸页外边界
+    paper_frame = frame
     if not frame.valid:
         fallback = estimate_content_frame(bgr)
         if fallback.valid:
@@ -74,6 +76,7 @@ def analyze_image(bgr: np.ndarray, path: str = "") -> PageAnalysis:
         timings_ms=timings,
         paper_mask=fill_roi,
         paper_mask_scale=scale,
+        paper_frame=paper_frame,
     )
 
 

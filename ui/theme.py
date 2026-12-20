@@ -11,9 +11,43 @@ QMenuBar, QMenu, QToolBar, QStatusBar {
     background: #ece3d2;
     border: none;
 }
-QMenuBar::item:selected, QMenu::item:selected {
-    background: #d9c9a8;
-    border-radius: 4px;
+/* 菜单栏：文字不贴边，选中高亮留出内缩 */
+QMenuBar {
+    padding: 2px 6px;
+    spacing: 2px;
+}
+QMenuBar::item {
+    background: transparent;
+    padding: 5px 12px;
+    margin: 2px 1px;
+    border-radius: 5px;
+}
+QMenuBar::item:selected { background: #d9c9a8; }
+QMenuBar::item:pressed { background: #e3d4b6; }
+/* 下拉菜单：上下留白 + 左右内边距，文字/快捷键都不贴边 */
+QMenu {
+    background: #f7f1e4;
+    border: 1px solid #d3c5a8;
+    padding: 6px 0px;
+}
+QMenu::item {
+    background: transparent;
+    padding: 7px 34px 7px 22px;
+    margin: 1px 8px;
+    border-radius: 5px;
+}
+QMenu::item:selected { background: #d9c9a8; }
+QMenu::item:disabled { color: #a79c89; background: transparent; }
+/* 分隔线左右缩进，不顶到菜单边缘 */
+QMenu::separator {
+    height: 1px;
+    background: #d3c5a8;
+    margin: 5px 14px;
+}
+QMenu::right-arrow {
+    width: 10px;
+    height: 10px;
+    margin-right: 6px;
 }
 QToolBar { spacing: 6px; padding: 4px 8px; border-bottom: 1px solid #d8cdb8; }
 QToolBar QToolButton {

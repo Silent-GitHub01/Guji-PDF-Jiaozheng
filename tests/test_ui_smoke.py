@@ -275,6 +275,62 @@ def test_ui_manual_angle_normalized(app, settings, tmp_path):
     assert session.entry(0).plan.manual_angle_deg == pytest.approx(12.34, abs=1e-6)
 
 
+def test_ui_auto_frame_boxes_whole_page(app, settings, tmp_path):
+    """自动框选：框住整张纸页（含纸张留白），并显示可微调的控制点。"""
+    log = LogService(settings)
+    session = SessionService(settings)
+    window = MainWindow(settings, log, session, PreviewService(session), BatchRunner())
+    window.show()
+
+    folder = tmp_path / "sheet"
+    folder.mkdir()
+    cv2.imwrite(str(folder / "sheet.png"), make_page_with_tilted_sheet(-6.0))
+    window._import_paths([str(folder)])
+    assert wait_until(app, lambda: session.entry(0) is not None
+                      and session.entry(0).analysis is not None, 30)
+    assert wait_until(app, lambda: window._last_payload is not None, 15)
+    entry = session.entry(0)
+    assert entry.plan.selection is None      # 默认不裁切
+
+    window._auto_frame()
+    app.processEvents()
+    entry = session.entry(0)
+    selection = entry.plan.selection
+    assert selection is not None
+    assert window.sel_button.isChecked()
+    assert window.frame_hint.isVisible()
+    assert "纸页外边界" in window.frame_hint.text()
+    assert entry.status == "adjusted"
+
+    # 框明显大于内容外接框：包含纸张留白，而不是只框文字
+    from core.geometry.matrix import apply_points
+    from core.render.warp import canvas_geometry
+    width, height = entry.probe.width, entry.probe.height
+    matrix, (canvas_w, canvas_h), _ = canvas_geometry(
+        width, height, entry.plan, entry.analysis.content_bbox)
+    bx, by, bw, bh = entry.analysis.content_bbox
+    content = apply_points(matrix, [(bx, by), (bx + bw, by),
+                                    (bx + bw, by + bh), (bx, by + bh)])
+    cx0, cy0 = content.min(axis=0)
+    cx1, cy1 = content.max(axis=0)
+    assert selection.x < cx0 and selection.y < cy0
+    assert selection.x2 > cx1 and selection.y2 > cy1
+    assert selection.w > (cx1 - cx0) * 1.04 and selection.h > (cy1 - cy0) * 1.04
+    assert selection.x >= 0 and selection.y >= 0
+    assert selection.x2 <= canvas_w + 1e-6 and selection.y2 <= canvas_h + 1e-6
+
+    # 打开控制点，便于立即微调四角
+    assert sum(1 for handle in window.view._handles if handle.isVisible()) == 8
+    assert wait_until(app, lambda: window._last_payload is not None
+                      and abs(window._last_payload["crop_rect"].w - selection.w) < 2, 10)
+
+    window._clear_selection()
+    app.processEvents()
+    assert session.entry(0).plan.selection is None
+    assert not window.frame_hint.isVisible()
+    window.close()
+
+
 def test_ui_import_reports_pdf(app, settings, tmp_path, monkeypatch):
     """D-10：文件夹里的 PDF 必须明确提示并写日志，不能静默跳过。"""
     captured: dict = {}
